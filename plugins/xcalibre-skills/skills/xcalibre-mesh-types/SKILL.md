@@ -5,45 +5,28 @@ description: Use when writing, reviewing, or refactoring XCALibre.jl functions o
 
 # XCALibre Mesh Type Parameters
 
-Prefer carrying mesh numeric types as method parameters instead of recovering them inside hot code.
-
-## Core Pattern
-
-Bind the mesh float type from the local object that owns geometry:
+Carry mesh numeric types as method parameters instead of recovering them inside hot code. Bind the float type from the object that drives the arithmetic - geometry or storage:
 
 ```julia
 @inline function f(cell::Cell{TF}, face::Face3D{TF}, i::TI) where {TF,TI}
     z = zero(TF)
-    one_tf = one(TF)
     ...
 end
-```
-
-For sparse or field storage, bind the array element type directly:
-
-```julia
-@generated function apply!(..., nzval::AbstractArray{TF}, cell::Cell{TF}, cellID::TI) where {TF,TI}
-    quote
-        acc = zero(TF)
-        ...
-    end
-end
+# sparse or field storage: bind the element type, e.g. nzval::AbstractArray{TF}
 ```
 
 ## Rules
 
-- Use `cell::Cell{TF}` or `face::Face2D{TF}` / `face::Face3D{TF}` when geometry drives arithmetic type.
-- Use `array::AbstractArray{TF}` when sparse matrix or field storage drives arithmetic type.
-- Use `cellID::TI`, `fID::TI`, `i::TI`, or separate integer parameters when index type matters.
-- Emit `zero(TF)`, `one(TF)`, `TF(0.5)`, and `TF(value)` in generated code and kernels.
-- Avoid `0.0`, `1.0`, `0.5`, `eps()`, and `max(x, 0.0)` in hot paths; use `zero(x)`, `one(x)`, `TF(0.5)`, `eps(x)`, and `max(x, zero(x))`.
-- Prefer type parameters in the function signature over calling `_get_float(mesh)`, `eltype(...)`, or `oftype(...)` inside per-cell/per-face loops.
+- Geometry drives the type: `cell::Cell{TF}`, `face::Face2D{TF}` / `face::Face3D{TF}`. Storage drives it: `array::AbstractArray{TF}`.
+- Use `cellID::TI`, `fID::TI`, `i::TI`, or separate integer parameters when the index type matters.
+- Emit `zero(TF)`, `one(TF)`, `TF(0.5)` and `TF(value)` in generated code and kernels. Avoid `0.0`, `1.0`, `0.5`, `eps()` and `max(x, 0.0)` in hot paths; use `zero(x)`, `one(x)`, `TF(0.5)`, `eps(x)` and `max(x, zero(x))`.
+- Prefer type parameters in the signature over calling `_get_float(mesh)`, `eltype(...)` or `oftype(...)` inside per-cell/per-face loops.
 - Cast convention: do NOT wrap field/face/cell accesses in `TF()` - they are already typed. DO cast `ConstantScalar` properties, numeric literals, `cell_nsign`, and BC values.
 - `SVector{N,TI}`: both `N` and `TI` must be compile-time (type parameters). A runtime `TI` (e.g. from `_get_int(mesh)`) silently kills type stability.
 
-## Boundary Macro Pattern
+## Boundary conditions
 
-Boundary condition methods should expose the mesh scalar and index types in the generated signature:
+Boundary condition methods expose the mesh scalar and index types in the generated signature and cast their result, so a Float32 mesh never returns Float64 coefficients from a numeric literal:
 
 ```julia
 @inline function (bc::BC)(
@@ -55,5 +38,3 @@ Boundary condition methods should expose the mesh scalar and index types in the 
     return TF(ap), TF(bp)
 end
 ```
-
-This stops Float32 meshes accidentally returning Float64 coefficients when a boundary definition uses numeric literals.
