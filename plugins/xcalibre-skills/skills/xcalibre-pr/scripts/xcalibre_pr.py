@@ -91,7 +91,7 @@ def github_repository(remote_url: str) -> str:
 def github_json(
     repository: str, endpoint: str, query: dict[str, str] | None = None
 ) -> object:
-    url = f"https://api.github.com/repos/{repository}/{endpoint}"
+    url = f"https://api.github.com/repos/{repository}" + (f"/{endpoint}" if endpoint else "")
     if query:
         url = f"{url}?{urlencode(query)}"
     headers = {
@@ -363,6 +363,18 @@ def propagation_rows(path: Path) -> tuple[dict[str, tuple[str, str]], list[str]]
             problems.append(f"line {number}: {site} is staged without a migration issue (#<number>) in its reason")
         rows[site] = (status, reason)
     return rows, problems
+
+
+def upstream_repository(repository: str) -> str:
+    """The parent of a GitHub fork, else the repository itself."""
+    if not repository:
+        return repository
+    try:
+        response = github_json(repository, "")
+    except RuntimeError:
+        return repository
+    parent = response.get("parent") if isinstance(response, dict) else None
+    return str(parent.get("full_name")) if isinstance(parent, dict) and parent.get("full_name") else repository
 
 
 def migration_issue_problem(repository: str, number: int, cache: dict[int, str | None]) -> str | None:
@@ -673,6 +685,8 @@ def preflight(arguments: argparse.Namespace) -> int:
         target_repository = arguments.github_repository or github_repository(git(root, "remote", "get-url", remote))
     except RuntimeError:
         target_repository = ""
+    # migration issues must come from the upstream repository: a fork owner can label issues on their fork
+    migration_repository = upstream_repository(target_repository)
     issue_cache: dict[int, str | None] = {}
 
     if not branch:
@@ -1036,7 +1050,7 @@ def preflight(arguments: argparse.Namespace) -> int:
                 for site, (status, reason) in rows.items():
                     if status == "staged":
                         issue_problems = [
-                            migration_issue_problem(target_repository, int(n), issue_cache)
+                            migration_issue_problem(migration_repository, int(n), issue_cache)
                             for n in ISSUE_REFERENCE.findall(reason)
                         ]
                         if all(issue_problems):
@@ -1068,7 +1082,7 @@ def preflight(arguments: argparse.Namespace) -> int:
 
     def cites_migration_issue(line: str) -> bool:
         return any(
-            migration_issue_problem(target_repository, int(n), issue_cache) is None
+            migration_issue_problem(migration_repository, int(n), issue_cache) is None
             for n in ISSUE_REFERENCE.findall(line)
         )
 
