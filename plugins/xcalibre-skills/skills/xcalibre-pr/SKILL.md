@@ -19,7 +19,7 @@ When the user asks to open a PR, run the preflight, fix or report what it finds 
 6. Never edit `CHANGELOG.md`. Add one file per pull request, `changelog/unreleased/<branch-name>.md`, with one line per change: `* <category>: text`, where category is `added`, `changed`, `fixed`, `breaking`, `deprecated` or `removed`. Keep each item to at most two sentences and 30 words: the changelog is a ledger of changes, not documentation, and the pull-request description carries the details. The release script adds the `[#<number>](@ref)` link. Preflight fails on an edited `CHANGELOG.md`, an invalid category or an item over two sentences or 30 words. A change users would not notice may skip the entry; confirm with `--confirm changelog`.
 7. For new functionality, require relevant tests, documentation following the existing project convention, and a minimal example under `examples/`. Prefer an existing grid; accept a new one only when necessary and very small.
 8. Require a successful local `Pkg.test()` run before submission. Exit code `0` means all automated checks passed; `1` means failure; `2` means a review or skipped test remains unresolved.
-9. Confirm the pull-request description clearly explains what was added or changed.
+9. Write the pull-request description to the template in **Pull-request description**. Preflight fails a description over 200 words outside the Mathematics section and code or equation blocks.
 10. Keep the pull request self-contained: its description and every added source line, comment, docstring, documentation page and changelog entry. Justify every change by its mathematics or its measured performance, never by what another code does: for numerics, state the equation or discretised term being changed, the method, and the mathematical reason (stability, accuracy, consistency or boundedness); for performance, state the measured gain. Do not cite OpenFOAM or any other code (Fluent, STAR-CCM+, SU2, ...) as justification, and use no OpenFOAM lingo (solver, dictionary, keyword, boundary-condition or scheme names such as `fvSchemes`, `nCorrectors`, `omegaWallFunction`, `div(phi,U)`); naming XCALibre.jl's own OpenFOAM-format features (`FOAM3D_mesh`, `OpenFOAM()` output) is fine. Cite no case, run, figure or data the XCALibre.jl code base does not ship: describe a benchmark by its type and size ("steady RANS case, 10M cells"), not by a case name. Describe hardware generically (sockets, cores, NUMA domains, GPU class), never by CPU or GPU model, cluster, partition, node, job or local path. Preflight flags likely OpenFOAM terms, other code names and appeals to them, case names absent from the repository, hardware models, scheduler and node names, and local paths, in the description and in added `.jl` and `.md` lines; confirm with `--confirm self-contained`.
 11. Permit docstrings only for user-level API functions. Use comments for internal implementation details and keep every comment block to no more than three lines.
 12. When a dependency is added, require the pull-request description to list it and state its licence explicitly.
@@ -28,6 +28,45 @@ When the user asks to open a PR, run the preflight, fix or report what it finds 
 15. Add a short final line to the pull-request description in the form `AI assistance: <vendor>, <model>.` Pass the same values with `--ai-vendor` and `--ai-model`. Use the vendor and model the host reports; do not guess. This disclosure does not make the AI an author or co-author.
 
 Use `python scripts/xcalibre_pr.py next-number --repository <checkout>` when a provisional number is needed. Re-run preflight with `--pr-number <actual-number>` after GitHub assigns the pull-request number. Record completed semantic reviews by repeating `--confirm <review>`, using the review names reported by `--help`.
+
+## Pull-request description
+
+A maintainer reads every description. Make it short and specific: what changed, why, and how it was verified.
+
+Use these headings in this order. Leave out any heading with nothing under it.
+
+- **Summary:** one or two sentences: what changes and why.
+- **Changes:** at most about five bullets, one line each, on behaviour and API. Not a file-by-file list.
+- **Mathematics:** only when the numerics change. The term or equation before and after, the method, and the reason (stability, accuracy, consistency or boundedness), as equations and short bullets. This section may be as long as the mathematics needs and does not count towards the limit.
+- **Verification:** the tests added and the measured numbers (order of accuracy, speed-up, memory), one line each.
+- **Breaking changes**, **Dependencies** (with licence): only if there are any.
+- The final `AI assistance:` line.
+
+Limit: 200 words, not counting the Mathematics section, code or equation blocks, or the AI line.
+
+Leave out: how the work was built or what was tried along the way; repetition of the diff, the changelog or the docstrings; test logs; generic claims ("improves robustness", "comprehensive", "ensures", "seamless"); an opening "This PR…".
+
+Example (illustrative):
+
+```markdown
+**Summary**
+`boundary_average` now weights faces by area, so patch averages are correct on non-uniform boundary meshes.
+
+**Changes**
+- `boundary_average` returns the area-weighted mean of a field over a patch; its docstring states the definition.
+
+**Mathematics**
+- Before: $\bar\phi = \frac{1}{N_f}\sum_f \phi_f$. After: $\bar\phi = \sum_f \phi_f |S_f| \,/\, \sum_f |S_f|$.
+- The area-weighted mean is the discrete form of $\frac{1}{|A|}\int_A \phi \, dA$; the face-count mean is biased towards regions of small faces.
+
+**Verification**
+- Unit test: linear field on a graded patch; the mean matches the exact integral to round-off.
+
+**Breaking changes**
+- `boundary_average` results change on patches with non-uniform faces.
+
+AI assistance: <vendor>, <model>.
+```
 
 ## Propagation gate
 

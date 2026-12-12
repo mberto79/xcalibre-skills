@@ -41,6 +41,7 @@ Prepares a PR that meets the XCALibre.jl rules, using a preflight script that re
 - **Self-contained:** descriptions, docs and comments justify a change by its mathematics or measured performance, never by what another code does. They cite no case, data or hardware outside XCALibre.jl.
 - **Complete:** a fix or feature reaches every solver, backend and code path that shares the behaviour; it comes with tests, docs and an example where needed, and a passing `Pkg.test()`.
 - **Staged migrations:** a large change planned by the maintainers may land in stages. A stage may leave named sites on the old path only when they cite an open GitHub issue labelled `migration`, which only maintainers can label; the exception ends when the issue closes.
+- **Short descriptions:** a fixed template (Summary, Changes, Mathematics only when the numerics change, Verification) and at most 200 words outside the Mathematics section and code or equation blocks.
 - **Authorship:** the PR is opened from the contributor's own account and ends with an AI-assistance line.
 
 ### `xcalibre-review`: reviews
