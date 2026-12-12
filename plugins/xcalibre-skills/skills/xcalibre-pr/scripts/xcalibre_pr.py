@@ -576,12 +576,29 @@ def bad_changelog_entry(text: str) -> bool:
 
 CHANGELOG_MAX_SENTENCES = 2
 CHANGELOG_MAX_WORDS = 30
+DESCRIPTION_MAX_WORDS = 200
 
 
 def word_count(text: str) -> int:
     text = re.sub(r"`[^`]*`", "code", text)
     text = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", text)
     return len(re.findall(r"[A-Za-z0-9]\S*", text))
+
+
+def description_prose(body: str) -> str:
+    """Description text under the word limit: without the Mathematics section, code or equation blocks, or the AI line."""
+    body = re.sub(r"```.*?```|~~~.*?~~~|\$\$.*?\$\$|\\\[.*?\\\]", " ", body, flags=re.DOTALL)
+    kept: list[str] = []
+    in_mathematics = False
+    for line in body.splitlines():
+        stripped = line.strip()
+        heading = re.fullmatch(r"#{1,6}\s+(.+)|\*\*([^*]+)\*\*\s*:?", stripped)
+        if heading:
+            in_mathematics = (heading.group(1) or heading.group(2)).strip().lower().startswith("mathematics")
+        if in_mathematics or re.match(r"(?i)(?:[-*]\s*)?AI assistance:", stripped):
+            continue
+        kept.append(line)
+    return "\n".join(kept)
 
 
 def sentence_count(text: str) -> int:
@@ -828,8 +845,20 @@ def preflight(arguments: argparse.Namespace) -> int:
             review(
                 "description",
                 "PR description",
-                f"confirm {description[0]} clearly explains what was added or changed",
+                f"confirm {description[0]} follows the template (Summary, Changes, Mathematics only when the "
+                "numerics change, Verification) and has no build history, repetition of the diff or changelog, "
+                "or generic claims",
             )
+            prose_words = word_count(description_prose(description_body))
+            if prose_words > DESCRIPTION_MAX_WORDS:
+                record(
+                    "PR description length",
+                    "FAIL",
+                    f"{prose_words} words outside the Mathematics section and code or equation blocks (limit "
+                    f"{DESCRIPTION_MAX_WORDS}); cut narrative, history and repetition of the diff or changelog",
+                )
+            else:
+                record("PR description length", "PASS", f"{prose_words} words (limit {DESCRIPTION_MAX_WORDS})")
             terms = openfoam_terms(description_body)
             flagged = f"; possible OpenFOAM terms: {', '.join(terms)}" if terms else ""
             external = external_code_terms(description_body)
