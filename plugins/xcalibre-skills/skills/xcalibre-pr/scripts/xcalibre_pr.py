@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from collections.abc import Callable
 import json
 import os
 from pathlib import Path
@@ -236,7 +237,9 @@ DEFINITION_PATTERNS = (
     re.compile(r"^\s*(?:@\w+\s+)*(?:[\w.]+\.)?([A-Za-z_]\w*!?)\s*\([^=]*\)\s*(?:where\s+.*)?=(?!=)"),
 )
 DISPATCH_PATTERN = re.compile(r"\{\s*([A-Z]\w*)\s*\}")
-PROPAGATION_STATUSES = {"fixed", "not-affected"}
+PROPAGATION_STATUSES = {"fixed", "not-affected", "staged"}
+ISSUE_REFERENCE = re.compile(r"(?<![\w/&])#(\d+)\b")
+MIGRATION_LABEL = "migration"
 DEFERRAL_PATTERNS = (
     r"\bnot\s+(?:covered|fixed|changed|handled|addressed|updated|propagated)\s+(?:by|in|here)\b",
     r"\bnot\s+changed\s+here\b",
@@ -340,7 +343,7 @@ def sibling_sources(root: Path, files: list[str]) -> set[str]:
 
 
 def propagation_rows(path: Path) -> tuple[dict[str, tuple[str, str]], list[str]]:
-    """Rows `| path[:line] | fixed or not-affected | reason |` of a propagation manifest."""
+    """Rows `| path[:line] | fixed, not-affected or staged | reason |` of a propagation manifest."""
     rows: dict[str, tuple[str, str]] = {}
     problems: list[str] = []
     for number, line in enumerate(path.read_text(encoding="utf-8").splitlines(), start=1):
@@ -353,17 +356,48 @@ def propagation_rows(path: Path) -> tuple[dict[str, tuple[str, str]], list[str]]
         status = cells[1].lower()
         reason = cells[2] if len(cells) > 2 else ""
         if status not in PROPAGATION_STATUSES:
-            problems.append(f"line {number}: {site} has status '{cells[1]}' (only fixed or not-affected)")
+            problems.append(f"line {number}: {site} has status '{cells[1]}' (only fixed, not-affected or staged)")
         elif status == "not-affected" and len(reason) < 15:
             problems.append(f"line {number}: {site} is not-affected without a reason")
+        elif status == "staged" and not ISSUE_REFERENCE.search(reason):
+            problems.append(f"line {number}: {site} is staged without a migration issue (#<number>) in its reason")
         rows[site] = (status, reason)
     return rows, problems
 
 
-def deferral_hits(text: str) -> list[str]:
+def migration_issue_problem(repository: str, number: int, cache: dict[int, str | None]) -> str | None:
+    """None when #number is an open issue labelled `migration`, else why it is not."""
+    if not repository:
+        return f"#{number}: GitHub repository unknown; pass --github-repository"
+    if number not in cache:
+        try:
+            issue = github_json(repository, f"issues/{number}")
+        except RuntimeError as error:
+            cache[number] = f"#{number}: {error}"
+            return cache[number]
+        if not isinstance(issue, dict):
+            cache[number] = f"#{number}: unexpected GitHub response"
+        elif "pull_request" in issue:
+            cache[number] = f"#{number} is a pull request, not a migration issue"
+        elif issue.get("state") != "open":
+            cache[number] = f"#{number} is closed, so its staged exceptions have expired"
+        elif MIGRATION_LABEL not in {
+            str(label.get("name", "")).lower() for label in issue.get("labels", []) if isinstance(label, dict)
+        }:
+            cache[number] = f"#{number} is not labelled '{MIGRATION_LABEL}'"
+        else:
+            cache[number] = None
+    return cache[number]
+
+
+def deferral_hits(text: str, exempt: Callable[[str], bool] | None = None) -> list[str]:
     hits: list[tuple[int, str]] = []
     for pattern in DEFERRAL_PATTERNS:
         for match in re.finditer(pattern, text, flags=re.IGNORECASE):
+            line_start = text.rfind("\n", 0, match.start()) + 1
+            line_end = text.find("\n", match.end())
+            if exempt and exempt(text[line_start:line_end if line_end >= 0 else len(text)]):
+                continue
             start = max(0, match.start() - 40)
             hits.append((match.start(), "…" + " ".join(text[start:match.end() + 40].split()) + "…"))
     hits.sort()
@@ -617,6 +651,12 @@ def preflight(arguments: argparse.Namespace) -> int:
         print(f"  - Repository: {error}")
         print("[REMINDER] Confirm whether the pull request has already been discussed with the development team.")
         return 1
+
+    try:
+        target_repository = arguments.github_repository or github_repository(git(root, "remote", "get-url", remote))
+    except RuntimeError:
+        target_repository = ""
+    issue_cache: dict[int, str | None] = {}
 
     if not branch:
         record("Feature branch", "FAIL", "detached HEAD")
@@ -948,7 +988,7 @@ def preflight(arguments: argparse.Namespace) -> int:
                     "Propagation",
                     "FAIL",
                     f"{len(candidates)} candidate site(s) outside the diff; write a propagation manifest and pass "
-                    "--propagation-file (rows `| path[:line] | fixed or not-affected | reason |`)",
+                    "--propagation-file (rows `| path[:line] | fixed, not-affected or staged | reason |`)",
                 )
                 for path in sorted(candidates):
                     via = ", ".join(sorted(references.get(path, set()))) or "sibling of a changed source"
@@ -964,6 +1004,15 @@ def preflight(arguments: argparse.Namespace) -> int:
                 ) in files:
                     record("Propagation", "FAIL", "the propagation manifest is committed; keep it out of the PR")
                 rows, problems = propagation_rows(manifest)
+                for site, (status, reason) in rows.items():
+                    if status == "staged":
+                        issue_problems = [
+                            migration_issue_problem(target_repository, int(n), issue_cache)
+                            for n in ISSUE_REFERENCE.findall(reason)
+                        ]
+                        if all(issue_problems):
+                            problems.append(f"{site} is staged but cites no open migration issue: "
+                                            + "; ".join(p for p in issue_problems if p))
                 missing = sorted(path for path in candidates if path not in rows)
                 fixed_elsewhere = sorted(
                     path for path, (status, _) in rows.items() if status == "fixed" and path not in files
@@ -982,14 +1031,20 @@ def preflight(arguments: argparse.Namespace) -> int:
                         "propagation-manifest",
                         "Propagation",
                         f"{len(candidates)} candidate site(s) all accounted for in {manifest.name}; confirm each "
-                        "not-affected reason holds and that parallel paths the search cannot see (other solvers, "
+                        "not-affected reason holds, that each staged site is a planned exception of its migration issue, and that parallel paths the search cannot see (other solvers, "
                         "equations, backends, distributed and restart paths, docs, examples) are covered",
                     )
         except RuntimeError as error:
             record("Propagation", "FAIL", str(error))
 
-    deferrals = deferral_hits(description_body)
-    deferrals += deferral_hits("\n".join(text for _, _, text in entries))
+    def cites_migration_issue(line: str) -> bool:
+        return any(
+            migration_issue_problem(target_repository, int(n), issue_cache) is None
+            for n in ISSUE_REFERENCE.findall(line)
+        )
+
+    deferrals = deferral_hits(description_body, cites_migration_issue)
+    deferrals += deferral_hits("\n".join(text for _, _, text in entries), cites_migration_issue)
     if deferrals:
         record(
             "Deferred work",
@@ -1045,7 +1100,7 @@ def parser() -> argparse.ArgumentParser:
     check.add_argument("--feature", action="store_true", help="require changed tests and documentation")
     check.add_argument(
         "--propagation-file",
-        help="propagation manifest listing every candidate site as fixed or not-affected (kept out of the PR)",
+        help="propagation manifest listing every candidate site as fixed, not-affected or staged (kept out of the PR)",
     )
     check.add_argument(
         "--confirm",

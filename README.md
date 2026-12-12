@@ -10,8 +10,8 @@ Install the plugin (see below), then talk to your agent normally. You do not nee
 
 | You say | What happens | Skill |
 |---|---|---|
-| "I'm starting a new feature in XCALibre.jl that adds…" | Creates a feature branch, sets up a small journal in `dev/`, starts a 50-minute progress check, then gets on with the work. | `xcalibre-dev` |
-| "Pick up where we left off." | Reads the journal and Git state, restarts the progress check and continues from the recorded next step. | `xcalibre-dev` |
+| "I'm starting a new feature in XCALibre.jl that adds…" | Creates a feature branch, sets up a status file and a short journal in `dev/`, then gets on with the work under the project's commit and comment rules. | `xcalibre-dev` |
+| "Pick up where we left off." | Reads the status file, the journal and Git state, and continues from the recorded next step. | `xcalibre-dev` |
 | "The feature is done, wrap it up." | Tidies examples, comments and leftovers, archives the journal and runs the full test gate. | `xcalibre-close` |
 | "Open a PR for this feature." | Checks the branch against the project's PR rules, fixes or reports what is missing, and opens the PR from your GitHub account. | `xcalibre-pr` |
 | "Review PR 123." | Checks the PR rules and reviews the code for architecture, CPU/GPU/MPI coverage, performance and correctness, then posts the required changes inline from your GitHub account once you confirm. | `xcalibre-review` |
@@ -22,16 +22,15 @@ You can still call a skill by name, for example `/xcalibre-skills:xcalibre-pr` i
 
 ### `xcalibre-dev`: development sessions
 
-Keeps a development session recoverable if it crashes or the machine restarts, and lets you see at a glance where the work is heading.
+Keeps a development session recoverable if it crashes or the machine restarts, and carries the project rules every contributor's agent must follow.
 
-- **Three small files in `dev/`**, never committed (`dev/` is added to `.git/info/exclude`):
-  - `STATUS.md`: goal, branch, what is happening now, the exact next step, questions for you and running agents. Rewritten in place, at most 40 lines. Read this to see where things stand.
-  - `journal.md`: one timestamped line per event, such as a direction chosen, an idea refuted or a commit landed.
-  - `runs.jsonl`: one line per trial with its numbers, easy to filter with `runs <pattern>` or `jq`.
-- **Size limits:** the journal and runs files move to `dev/archive/` when full; raw logs and dumps are not kept. Scripts worth re-running go in `dev/scripts/`.
-- **50-minute check:** every 50 minutes the agent updates `STATUS.md`, asks any running agents for progress and tells you if work has stalled.
-- **Your commits:** every commit is made under your own Git identity, never an agent's, with no AI co-author lines; `init` and `resume` warn if the identity or a commit on the branch breaks this.
-- **Light touch:** it records the work; it does not tell the agent how to do it.
+- **Two small files in `dev/`**, never committed (`dev/` is added to `.git/info/exclude`):
+  - `STATUS.md`: goal, what is happening now, the exact next step and questions for you. Rewritten in place, at most 40 lines. Read this to see where things stand.
+  - `journal.md`: one timestamped line per event, such as a direction chosen, a dead end with the number that killed it, or a commit landed.
+- **One theme per branch**, so the PR's one-theme check rarely has anything to catch.
+- **Your commits:** every commit is made under your own Git identity, never an agent's, with no AI co-author lines.
+- **Comments:** one line each, only where the reason is not obvious; no narration or step ids.
+- **Propagation:** fixes and features reach every place that shares the behaviour, as `xcalibre-pr` checks.
 
 ### `xcalibre-pr`: pull requests
 
@@ -41,6 +40,7 @@ Prepares a PR that meets the XCALibre.jl rules, using a preflight script that re
 - **Changelog:** never edit `CHANGELOG.md`. Add one file per PR, `changelog/unreleased/<branch-name>.md`, with lines such as `* fixed: Corrects the wall-flux sign in the energy equation.` Each item is at most two sentences and 30 words; the PR description carries the detail.
 - **Self-contained:** descriptions, docs and comments justify a change by its mathematics or measured performance, never by what another code does. They cite no case, data or hardware outside XCALibre.jl.
 - **Complete:** a fix or feature reaches every solver, backend and code path that shares the behaviour; it comes with tests, docs and an example where needed, and a passing `Pkg.test()`.
+- **Staged migrations:** a large change planned by the maintainers may land in stages. A stage may leave named sites on the old path only when they cite an open GitHub issue labelled `migration`, which only maintainers can label; the exception ends when the issue closes.
 - **Authorship:** the PR is opened from the contributor's own account and ends with an AI-assistance line.
 
 ### `xcalibre-review`: reviews
@@ -74,8 +74,6 @@ These load on their own when the work needs them:
 | Git | The project repository. |
 | GitHub CLI (`gh`), signed in | Opening PRs and the authorship checks. |
 | Julia | Running `Pkg.test()` before a PR. |
-
-Used the earlier `xcalibre-dev` vault? `resume` lists its files; fold anything still live into `dev/STATUS.md` and move the rest to `dev/archive/`.
 
 ## Install in Claude Code
 
