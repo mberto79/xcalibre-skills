@@ -48,8 +48,18 @@ A bug fix or a feature is complete only when it reaches every place in the code 
    | src/Solvers/Solvers_2_CPISO.jl | fixed | same restructuring as the incompressible solver; order test added |
    | src/Solvers/Solvers_4_Godunov.jl | not-affected | explicit density-based solver; no implicit time term |
 
-   The status is exactly `fixed` or `not-affected`, and every `not-affected` row gives a reason. Pass the manifest with `--propagation-file`; the `propagation-manifest` review then asks you to confirm the reasons hold.
+   The status is exactly `fixed`, `not-affected` or `staged` (see **Staged migrations**), and every `not-affected` row gives a reason. Pass the manifest with `--propagation-file`; the `propagation-manifest` review then asks you to confirm the reasons hold.
 5. Preflight fails when a candidate is missing from the manifest, when a row has any other status, when a `fixed` row names a file the diff does not change, when the manifest is committed, and when the description or a changelog entry defers affected work ("limitations", "not covered by this fix", "follow-up", "future PR", "still uses", "TODO"). Never list affected-but-unchanged code as a limitation: implement it. Propagation is part of the requested change and needs no separate consent. If a site genuinely cannot be changed (for example it needs a design decision), stop and ask the user before opening the pull request.
+
+### Staged migrations
+
+A large change planned by the maintainers can land in stages, each a pull request that leaves named sites on the old path until a later stage. This is the only exception to the gate, and only a maintainer can grant it.
+
+- The maintainers open one GitHub issue per stage, labelled `migration`, listing that stage's planned exceptions. Only people with triage or write access can add the label.
+- A manifest row may use status `staged` when its reason cites that issue: `| src/.../periodic.jl | staged | #312, stage 12: periodic patches become connections |`. Preflight fails a `staged` row that cites no issue, or whose issues are all closed, unlabelled or pull requests.
+- A deferral phrase in the description or changelog passes only on a line that cites an open `migration` issue ("Periodic keeps today's bodies until stage 12 (#312)."). Everywhere else it still fails.
+- Within a stage, everything the stage converts is converted everywhere; `staged` is only for the sites its issue names. When the issue closes, its `staged` rows stop passing.
+- Never open or label a `migration` issue to get past the gate; ask the user.
 
 ## Open items and consent
 
