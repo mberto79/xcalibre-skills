@@ -94,7 +94,7 @@ A bug fix or a feature is complete only when it reaches every place in the code 
 
 A large change planned by the maintainers can land in stages, each a pull request that leaves named sites on the old path until a later stage. This is the only exception to the gate, and only a maintainer can grant it.
 
-- The maintainers open one GitHub issue per stage, labelled `migration`, listing that stage's planned exceptions. Only people with triage or write access can add the label.
+- The maintainers open one GitHub issue per stage, labelled `migration`, listing that stage's planned exceptions. Only people with triage or write access can add the label. Preflight looks the issue up on the upstream repository (the parent, when the checkout's remote is a fork), so a fork's own issues never count.
 - A manifest row may use status `staged` when its reason cites that issue: `| src/.../periodic.jl | staged | #312, stage 12: periodic patches become connections |`. Preflight fails a `staged` row that cites no issue, or whose issues are all closed, unlabelled or pull requests.
 - A deferral phrase in the description or changelog passes only on a line that cites an open `migration` issue ("Periodic keeps today's bodies until stage 12 (#312)."). Everywhere else it still fails.
 - Within a stage, everything the stage converts is converted everywhere; `staged` is only for the sites its issue names. When the issue closes, its `staged` rows stop passing.
