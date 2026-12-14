@@ -653,7 +653,7 @@ def preflight(arguments: argparse.Namespace) -> int:
     confirmed = set(arguments.confirm)
     if "all" in confirmed:
         confirmed.update(
-            {"theme", "description", "self-contained", "documentation", "example", "docstrings", "dependencies", "propagation-manifest", "grids", "identity", "changelog"}
+            {"theme", "description", "self-contained", "documentation", "example", "docstrings", "dependencies", "propagation-manifest", "grids", "identity", "changelog", "tests"}
         )
 
     def record(label: str, status: str, detail: str) -> None:
@@ -761,6 +761,15 @@ def preflight(arguments: argparse.Namespace) -> int:
             )
         else:
             record("Development journal", "PASS", "no dev/ files in the pull request")
+        new_tests = [path for path in new_files if path.startswith("test/") and path.endswith(".jl")]
+        if new_tests:
+            review(
+                "tests",
+                "New test files",
+                "state in the description why no existing theme file or contract test fits: " + ", ".join(new_tests),
+            )
+        else:
+            record("New test files", "PASS", "none added")
     except RuntimeError as error:
         record("Change inspection", "FAIL", str(error))
         files = []
@@ -1149,7 +1158,7 @@ def parser() -> argparse.ArgumentParser:
         "--confirm",
         action="append",
         default=[],
-        choices=("theme", "description", "self-contained", "documentation", "example", "docstrings", "dependencies", "propagation", "propagation-manifest", "grids", "identity", "changelog", "all"),
+        choices=("theme", "description", "self-contained", "documentation", "example", "docstrings", "dependencies", "propagation", "propagation-manifest", "grids", "identity", "changelog", "tests", "all"),
         help="record a completed judgement-based review; repeat as needed",
     )
     check.add_argument("--skip-tests", action="store_true", help="skip the local Julia package test")
