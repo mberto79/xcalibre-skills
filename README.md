@@ -65,7 +65,7 @@ These load on their own when the work needs them:
 |---|---|
 | `xcalibre-skills` | Umbrella entry point that routes to the right skill. |
 | `julia-benchmarking` | Measuring Julia performance, separating compilation, allocation, data movement and runtime. |
-| `xcalibre-mesh-types` | Keeping mesh code type-stable across float and integer types. |
+| `julia-type-stability` | Keeping hot code type-stable across float and integer types. |
 
 ## Requirements
 
@@ -167,9 +167,9 @@ xcalibre-skills/
 |       `-- skills/
 |           |-- xcalibre-skills/
 |           |-- julia-benchmarking/
+|           |-- julia-type-stability/
 |           |-- xcalibre-close/
 |           |-- xcalibre-dev/
-|           |-- xcalibre-mesh-types/
 |           |-- xcalibre-pr/
 |           `-- xcalibre-review/
 |-- scripts/
