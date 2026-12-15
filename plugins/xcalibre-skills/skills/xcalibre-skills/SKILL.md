@@ -18,8 +18,7 @@ Shared entry point for XCALibre.jl workflows.
 When a task matches a specialised sibling skill, read its `SKILL.md` and apply its instructions; use only the sub-skills relevant to the task.
 
 - `../julia-benchmarking/`: isolate and measure Julia performance accurately.
-- `../xcalibre-kernels/`: write and review idiomatic XCALibre.jl CPU and GPU kernels.
-- `../xcalibre-mesh-types/`: preserve numeric and index type stability in mesh code.
+- `../julia-type-stability/`: keep hot code type-stable across float and integer types.
 
 Workflow skills, selected by what the user asks for:
 
