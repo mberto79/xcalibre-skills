@@ -1,11 +1,11 @@
 ---
 name: xcalibre-dev
-description: Run an XCALibre.jl development session that can be resumed after a crash — a feature branch with one theme, a short status file and a one-line-per-event journal in dev/, and the project's commit and comment rules. Use when the user starts, resumes or continues a feature, refactor or debugging effort in XCALibre.jl ("I'm starting a new feature…", "pick up where we left off"). Not for questions or one-off edits.
+description: Run an XCALibre.jl development session that can be resumed after a crash — a feature branch with one theme, a short status file and a one-line-per-event journal in dev/, and the project's design principles and commit and comment rules. Use when the user starts, resumes or continues a feature, refactor or debugging effort in XCALibre.jl ("I'm starting a new feature…", "pick up where we left off"). Not for questions or one-off edits.
 ---
 
 # XCALibre development sessions
 
-Two small files in `dev/` let a new session pick up after a crash and let a human see where the work is. The rest of this skill is project rules that every contributor's agent must follow.
+Two small files in `dev/` let a new session pick up after a crash and let a human see where the work is. The rest of this skill is the design principles and project rules that every contributor's agent follows.
 
 ## Start or resume
 
@@ -20,6 +20,19 @@ Two small files in `dev/` let a new session pick up after a crash and let a huma
 - **`dev/journal.md`**, one line per event: `<UTC time> <branch>@<sha> <one sentence>`. Log a direction chosen, a dead end with the number that killed it, a commit landed, a blocker. Not routine commands. Dead ends are the most valuable lines: they stop the next session repeating them.
 
 Update both after a meaningful step and before stopping. Keep no logs, dumps or one-off output; a script that will be run again goes in `dev/scripts/` with one line about it in `STATUS.md`. When the journal grows past about 300 lines, move it to `dev/archive/` and start a new one.
+
+## Design principles
+
+These keep XCALibre.jl growing as one coherent framework rather than a collection of special cases. They describe good work; apply them with judgment.
+
+1. **Put each piece of behaviour where it belongs.** Model and solver code describes the physics and the algorithm. Boundary conditions, backends, distributed meshes and bookkeeping are the framework's job. If a model or solver has to call something because of a particular boundary type, backend or mesh layout, the framework is missing an operation: add it there, or record the gap.
+2. **Let types carry the variation.** When behaviour differs by kind (scheme, boundary condition, model, backend, mesh), make the kind a type and write one generic operation that dispatches on it. A function name that spells out a case (`solve_upwind`, `solve_vanleer`) is a sign the abstraction is missing: the framework owns the generic operation, each kind supplies only what is specific to it. Adding a kind then means adding a type and its methods, not editing the callers.
+3. **Fix causes, not symptoms.** A change made only so a test passes or a number matches is not the fix.
+4. **Prefer the simplest complete solution,** reuse what exists, and leave less code than you found.
+5. **Handle what you find in proportion.** Fix small defects you come across. Record larger ones in the journal or an issue so they can be picked up later. Bring the user only choices that shape the architecture or the user API, with a recommendation.
+6. **Test what you changed, on the smallest thing that shows it works** (see *Tests grow by rule*); the full suite covers the rest.
+7. **Understand every change in results.** Explain the ones you can and investigate the rest. Exactness matters where the method demands it (conservation, restart, repeatability), not as a goal in itself.
+8. **When a case doesn't fit, use judgment and say why.**
 
 ## Project rules
 

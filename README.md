@@ -27,6 +27,7 @@ Keeps a development session recoverable if it crashes or the machine restarts, a
 - **Two small files in `dev/`**, never committed (`dev/` is added to `.git/info/exclude`):
   - `STATUS.md`: goal, what is happening now, the exact next step and questions for you. Rewritten in place, at most 40 lines. Read this to see where things stand.
   - `journal.md`: one timestamped line per event, such as a direction chosen, a dead end with the number that killed it, or a commit landed.
+- **Design principles:** behaviour lives where it belongs (the framework handles boundary types, backends and distribution, not model code); variation is carried by types and one generic operation, not by functions named after each case; causes are fixed, not symptoms; findings are handled in proportion.
 - **One theme per branch**, so the PR's one-theme check rarely has anything to catch.
 - **Your commits:** every commit is made under your own Git identity, never an agent's, with no AI co-author lines.
 - **Comments:** one line each, only where the reason is not obvious; no narration or step ids.
