@@ -73,7 +73,7 @@ AI assistance: <vendor>, <model>.
 
 A bug fix or a feature is complete only when it reaches every place in the code base that shares the changed behaviour. A local change that leaves parallel code paths with the old behaviour is not ready for a pull request.
 
-1. List what the change touches: functions, methods, types, dispatch types (for example a scheme in `Time{...}` or `Divergence{...}`), conventions (time level, sign, units, storage layout) and assumptions.
+1. List what the change touches: functions, methods, types, dispatch types (for example a scheme type such as `Upwind` or `Euler`), conventions (time level, sign, units, storage layout) and assumptions.
 2. Find every site that shares it. Preflight lists candidates automatically: references to the changed symbols in `src/`, `test/`, `docs/` and `examples/`, plus the sibling source files of each changed file. Name-based search cannot see parallel implementations, so also check by hand:
    - every solver that implements the same algorithm (incompressible and compressible, steady and transient, multiphase, explicit and implicit);
    - every equation that goes through the changed path (momentum, pressure, energy, turbulence and other scalar transport);
