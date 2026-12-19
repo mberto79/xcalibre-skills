@@ -13,6 +13,10 @@ Shared entry point for XCALibre.jl workflows.
 - Base technical claims on the available XCALibre.jl source, documentation, or supplied evidence.
 - Use British English in explanations and generated material.
 
+## Case scripts
+
+From XCALibre 0.8 a case has three parts: `Physics` describes the physics (`flow`, `material`, `turbulence`, `energy`, `sources`) with parameters only; `Configuration` gives the numerics per field (`algorithm`, `schemes`, `solvers`, `boundaries`, `initial`); `sim = run!(Simulation(model, config; runtime, output, monitors))` binds and runs them. Read results from the simulation: `sim[:U]`, `sim.log`, `forces(sim, :wall)`. Monitors name fields (`FieldAverage(:U)`, `Probe(:p, x)`). For a 0.7 script (`Fluid{...}`, `RANS{...}`, `assign`, `run!(model, config)`), follow `docs/src/migration_0.8.md` or run `scripts/migrate_0.8.jl`; every removed 0.7 call raises an error naming its replacement. `describe(sim)` shows what a case binds, `XCALibre.components()` what exists.
+
 ## Sub-skill routing
 
 When a task matches a specialised sibling skill, read its `SKILL.md` and apply its instructions; use only the sub-skills relevant to the task.
