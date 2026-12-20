@@ -1,6 +1,6 @@
 {
   "name": "xcalibre-skills",
-  "version": "0.13.2",
+  "version": "0.13.3",
   "description": "Reusable skills for developing, validating and documenting XCALibre.jl workflows.",
   "author": {
     "name": "Humberto Medina",
